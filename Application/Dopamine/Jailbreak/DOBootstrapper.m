@@ -229,11 +229,13 @@ NSString *const bootstrapErrorDomain = @"BootstrapErrorDomain";
     NSString *bootstrapTar = [@"/var/tmp" stringByAppendingPathComponent:@"bootstrap.tar"];
     NSError *decompressionError = [self decompressZstd:path toTar:bootstrapTar];
     if (decompressionError) {
+        [[NSFileManager defaultManager] removeItemAtPath:bootstrapTar error:nil];
         completion(decompressionError);
         return;
     }
     
     decompressionError = [self extractTar:bootstrapTar toPath:@"/"];
+    [[NSFileManager defaultManager] removeItemAtPath:bootstrapTar error:nil];
     if (decompressionError) {
         completion(decompressionError);
         return;

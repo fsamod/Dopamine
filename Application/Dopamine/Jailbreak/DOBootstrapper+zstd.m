@@ -1,7 +1,6 @@
 #import "DOBootstrapper+zstd.h"
 
 #import "zstd.h"
-#define BUFFER_SIZE 8192
 
 @implementation DOBootstrapper (zstd)
 
@@ -20,28 +19,22 @@
         return [NSError errorWithDomain:bootstrapErrorDomain code:BootstrapErrorCodeFailedDecompressing userInfo:@{NSLocalizedDescriptionKey : [NSString stringWithFormat:@"Failed to open output file %@: %s", tarPath, strerror(errno)]}];
     }
 
-    // Create a ZSTD decompression context
-    ZSTD_DCtx *dctx = ZSTD_createDCtx();
-    if (dctx == NULL) {
-        fclose(input_file);
-        fclose(output_file);
-        return [NSError errorWithDomain:bootstrapErrorDomain code:BootstrapErrorCodeFailedDecompressing userInfo:@{NSLocalizedDescriptionKey : @"Failed to create ZSTD decompression context"}];
-    }
+    // Use the buffer sizes recommended by zstd for stream decompression
+    size_t input_buffer_size = ZSTD_DStreamInSize();
+    size_t output_buffer_size = ZSTD_DStreamOutSize();
 
     // Create a buffer for reading input data
-    uint8_t *input_buffer = (uint8_t *) malloc(BUFFER_SIZE);
+    uint8_t *input_buffer = (uint8_t *) malloc(input_buffer_size);
     if (input_buffer == NULL) {
-        ZSTD_freeDCtx(dctx);
         fclose(input_file);
         fclose(output_file);
         return [NSError errorWithDomain:bootstrapErrorDomain code:BootstrapErrorCodeFailedDecompressing userInfo:@{NSLocalizedDescriptionKey : @"Failed to allocate input buffer"}];
     }
 
     // Create a buffer for writing output data
-    uint8_t *output_buffer = (uint8_t *) malloc(BUFFER_SIZE);
+    uint8_t *output_buffer = (uint8_t *) malloc(output_buffer_size);
     if (output_buffer == NULL) {
         free(input_buffer);
-        ZSTD_freeDCtx(dctx);
         fclose(input_file);
         fclose(output_file);
         return [NSError errorWithDomain:bootstrapErrorDomain code:BootstrapErrorCodeFailedDecompressing userInfo:@{NSLocalizedDescriptionKey : @"Failed to allocate output buffer"}];
@@ -54,7 +47,6 @@
     if (dstream == NULL) {
         free(output_buffer);
         free(input_buffer);
-        ZSTD_freeDCtx(dctx);
         fclose(input_file);
         fclose(output_file);
         return [NSError errorWithDomain:bootstrapErrorDomain code:BootstrapErrorCodeFailedDecompressing userInfo:@{NSLocalizedDescriptionKey : @"Failed to create ZSTD decompression stream"}];
@@ -66,7 +58,6 @@
         ZSTD_freeDStream(dstream);
         free(output_buffer);
         free(input_buffer);
-        ZSTD_freeDCtx(dctx);
         fclose(input_file);
         fclose(output_file);
         return [NSError errorWithDomain:bootstrapErrorDomain code:BootstrapErrorCodeFailedDecompressing userInfo:@{NSLocalizedDescriptionKey : [NSString stringWithFormat:@"Failed to initialize ZSTD decompression stream: %s", ZSTD_getErrorName(ret)]}];
@@ -79,7 +70,7 @@
     size_t bytes_written;
     while (1) {
         // Read input data into the input buffer
-        bytes_read = fread(input_buffer, 1, BUFFER_SIZE, input_file);
+        bytes_read = fread(input_buffer, 1, input_buffer_size, input_file);
         if (bytes_read == 0) {
             if (feof(input_file)) {
                 // End of input file reached, break out of loop
@@ -88,7 +79,6 @@
                 ZSTD_freeDStream(dstream);
                 free(output_buffer);
                 free(input_buffer);
-                ZSTD_freeDCtx(dctx);
                 fclose(input_file);
                 fclose(output_file);
                 return [NSError errorWithDomain:bootstrapErrorDomain code:BootstrapErrorCodeFailedDecompressing userInfo:@{NSLocalizedDescriptionKey : [NSString stringWithFormat:@"Failed to read input file: %s", strerror(errno)]}];
@@ -102,7 +92,7 @@
         while (in.pos < in.size) {
             // Initialize the output buffer
             out.dst = output_buffer;
-            out.size = BUFFER_SIZE;
+            out.size = output_buffer_size;
             out.pos = 0;
 
             // Decompress the input data
@@ -111,7 +101,6 @@
                 ZSTD_freeDStream(dstream);
                 free(output_buffer);
                 free(input_buffer);
-                ZSTD_freeDCtx(dctx);
                 fclose(input_file);
                 fclose(output_file);
                 return [NSError errorWithDomain:bootstrapErrorDomain code:BootstrapErrorCodeFailedDecompressing userInfo:@{NSLocalizedDescriptionKey : [NSString stringWithFormat:@"Failed to decompress input data: %s", ZSTD_getErrorName(ret)]}];
@@ -123,7 +112,6 @@
                 ZSTD_freeDStream(dstream);
                 free(output_buffer);
                 free(input_buffer);
-                ZSTD_freeDCtx(dctx);
                 fclose(input_file);
                 fclose(output_file);
                 return [NSError errorWithDomain:bootstrapErrorDomain code:BootstrapErrorCodeFailedDecompressing userInfo:@{NSLocalizedDescriptionKey : [NSString stringWithFormat:@"Failed to write output file: %s", strerror(errno)]}];
@@ -139,7 +127,6 @@
     ZSTD_freeDStream(dstream);
     free(output_buffer);
     free(input_buffer);
-    ZSTD_freeDCtx(dctx);
     fclose(input_file);
     fclose(output_file);
 
