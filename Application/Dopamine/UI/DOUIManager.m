@@ -272,22 +272,25 @@
         dup2(stdout_pipe[1], fd);
         close(stdout_pipe[1]);
         
-        char cur = 0;
+        char buffer[4096];
         char line[1024];
         int line_index = 0;
         ssize_t bytes_read;
 
-        while ((bytes_read = read(stdout_pipe[0], &cur, sizeof(cur))) > 0) {
+        while ((bytes_read = read(stdout_pipe[0], buffer, sizeof(buffer))) > 0) {
             @autoreleasepool {
-                write(stdout_orig[1], &cur, bytes_read);
+                write(stdout_orig[1], buffer, bytes_read);
 
-                if (cur == '\n') {
-                    line[line_index] = '\0';
-                    callbackBlock(line);
-                    line_index = 0;
-                } else {
-                    if (line_index < sizeof(line) - 1) {
-                        line[line_index++] = cur;
+                for (ssize_t i = 0; i < bytes_read; i++) {
+                    char cur = buffer[i];
+                    if (cur == '\n') {
+                        line[line_index] = '\0';
+                        callbackBlock(line);
+                        line_index = 0;
+                    } else {
+                        if (line_index < sizeof(line) - 1) {
+                            line[line_index++] = cur;
+                        }
                     }
                 }
             }

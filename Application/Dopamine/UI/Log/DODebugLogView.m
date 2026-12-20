@@ -7,6 +7,12 @@
 
 #import "DODebugLogView.h"
 
+@interface DODebugLogView () {
+    NSMutableString *_pendingLog;
+    BOOL _logUpdateScheduled;
+}
+@end
+
 @implementation DODebugLogView
 
 -(id)init
@@ -37,6 +43,19 @@
     return self;
 }
 
+-(void)_flushLog
+{
+    _logUpdateScheduled = NO;
+    if (_pendingLog.length == 0) return;
+
+    self.textView.text = [self.textView.text stringByAppendingString:_pendingLog];
+    [_pendingLog setString:@""];
+
+    [UIView performWithoutAnimation:^{
+        [self.textView scrollRangeToVisible:NSMakeRange(self.textView.text.length, 0)];
+    }];
+}
+
 -(void)showLog:(NSString *)log
 {
     if (![NSThread isMainThread]) {
@@ -46,10 +65,17 @@
         return;
     }
 
-    self.textView.text = [self.textView.text stringByAppendingString:[NSString stringWithFormat:@"> %@\n", log]];
-    [UIView performWithoutAnimation:^{
-        [self.textView scrollRangeToVisible:NSMakeRange(self.textView.text.length, 0)];
-    }];
+    if (!_pendingLog) {
+        _pendingLog = [NSMutableString new];
+    }
+    [_pendingLog appendFormat:@"> %@\n", log];
+
+    if (!_logUpdateScheduled) {
+        _logUpdateScheduled = YES;
+        dispatch_async(dispatch_get_main_queue(), ^{
+            [self _flushLog];
+        });
+    }
 }
 
 -(void)didComplete
