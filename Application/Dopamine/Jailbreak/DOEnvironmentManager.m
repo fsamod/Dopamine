@@ -215,30 +215,37 @@ extern char **environ;
 
 - (BOOL)isArm64e
 {
-    cpu_subtype_t cpusubtype = 0;
-    size_t len = sizeof(cpusubtype);
-    if (sysctlbyname("hw.cpusubtype", &cpusubtype, &len, NULL, 0) == -1) return NO;
-    return (cpusubtype & ~CPU_SUBTYPE_MASK) == CPU_SUBTYPE_ARM64E;
+    static BOOL arm64e = NO;
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{
+        cpu_subtype_t cpusubtype = 0;
+        size_t len = sizeof(cpusubtype);
+        if (sysctlbyname("hw.cpusubtype", &cpusubtype, &len, NULL, 0) == -1) return;
+        arm64e = (cpusubtype & ~CPU_SUBTYPE_MASK) == CPU_SUBTYPE_ARM64E;
+    });
+    return arm64e;
 }
 
 - (BOOL)isSPTM
 {
-    if (@available(iOS 17.0, *)) {
-        io_registry_entry_t memory_map = IORegistryEntryFromPath(kIOMainPortDefault, "IODeviceTree:/chosen/memory-map");
-        if (memory_map == IO_OBJECT_NULL)   return NO;
+    static BOOL sptm = NO;
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{
+        if (@available(iOS 17.0, *)) {
+            io_registry_entry_t memory_map = IORegistryEntryFromPath(kIOMainPortDefault, "IODeviceTree:/chosen/memory-map");
+            if (memory_map == IO_OBJECT_NULL)   return;
 
-        CFArrayRef keys = (CFArrayRef)IORegistryEntryCreateCFProperty(memory_map, CFSTR(kIORegistryEntryPropertyKeysKey), kCFAllocatorDefault, 0);
-        IOObjectRelease(memory_map);
-        if (!keys)  return NO;
+            CFArrayRef keys = (CFArrayRef)IORegistryEntryCreateCFProperty(memory_map, CFSTR(kIORegistryEntryPropertyKeysKey), kCFAllocatorDefault, 0);
+            IOObjectRelease(memory_map);
+            if (!keys)  return;
 
-        CFRange range = CFRangeMake(0, CFArrayGetCount(keys));
+            CFRange range = CFRangeMake(0, CFArrayGetCount(keys));
 
-        bool isSPTM = CFArrayContainsValue(keys, range, CFSTR("SPTM")) && CFArrayContainsValue(keys, range, CFSTR("TXM"));
-        CFRelease(keys);
-
-        return isSPTM;
-    }
-    return false;
+            sptm = CFArrayContainsValue(keys, range, CFSTR("SPTM")) && CFArrayContainsValue(keys, range, CFSTR("TXM"));
+            CFRelease(keys);
+        }
+    });
+    return sptm;
 }
 
 - (NSString *)versionSupportString
