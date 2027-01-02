@@ -108,6 +108,7 @@
         }
 
         dispatch_async(dispatch_get_main_queue(), ^{
+            self.circleView.progress = 1.0;
             if (self.downloadCallback) {
                 self.downloadCallback(destinationURL);
                 [self startBlinking];
@@ -121,18 +122,19 @@
 }
 
 - (void)trackDownloadProgress:(NSURLSessionDownloadTask *)downloadTask {
+    __weak typeof(self) weakSelf = self;
     [NSTimer scheduledTimerWithTimeInterval:(1.0/60.0) repeats:YES block:^(NSTimer * _Nonnull timer) {
-        if (self.circleView.progress >= 0.99) {
+        DOUpdateCircleView *circleView = weakSelf.circleView;
+        if (!circleView || downloadTask.state == NSURLSessionTaskStateCompleted) {
             [timer invalidate];
-            self.circleView.progress = 1.0;
             return;
         }
 
-        [downloadTask countOfBytesExpectedToReceive];
-        if (downloadTask.countOfBytesExpectedToReceive > 0) {
-            float progress = (float) downloadTask.countOfBytesReceived / (float) downloadTask.countOfBytesExpectedToReceive;
-            if (self.circleView.progress < progress) {
-                self.circleView.progress += (progress - self.circleView.progress) * 0.25;
+        int64_t expected = downloadTask.countOfBytesExpectedToReceive;
+        if (expected > 0) {
+            float progress = MIN((float)downloadTask.countOfBytesReceived / expected, 0.99f);
+            if (circleView.progress < progress) {
+                circleView.progress += (progress - circleView.progress) * 0.25;
             }
         }
     }];
