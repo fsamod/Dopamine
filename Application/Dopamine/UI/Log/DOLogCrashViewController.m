@@ -85,9 +85,11 @@
     _logView.backgroundColor = [UIColor clearColor];
 }
 
-- (void)viewWillDisappear:(BOOL)animated
+- (void)didMoveToParentViewController:(UIViewController *)parent
 {
-    [super viewWillDisappear:animated];
+    [super didMoveToParentViewController:parent];
+    if (parent) return;
+
     [[UIApplication sharedApplication] performSelector:@selector(suspend)];
     [NSThread sleepForTimeInterval:0.3];
     exit(0);
