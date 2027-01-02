@@ -14,7 +14,8 @@
 
 @property (nonatomic, strong) UITextView *license;
 @property (nonatomic, strong) UIScrollView *scrollView;
-@property (nonatomic, assign) int selectedLicense;
+@property (nonatomic, copy) NSArray<UIButton *> *licenseButtons;
+@property (nonatomic, assign) NSUInteger selectedLicense;
 
 @property (nonatomic, strong) UIImpactFeedbackGenerator *impactGenerator;
 
@@ -147,6 +148,7 @@
 {
     NSArray *licenses = [DOLicenseViewController licenses];
 
+    NSMutableArray *buttons = [NSMutableArray array];
     NSLayoutAnchor *lastAnchor = self.scrollView.leadingAnchor;
     for (NSDictionary *license in licenses)
     {
@@ -160,6 +162,7 @@
         button.translatesAutoresizingMaskIntoConstraints = NO;
         [button addTarget:self action:@selector(licenseButtonTapped:) forControlEvents:UIControlEventTouchUpInside];
 
+        [buttons addObject:button];
         [self.scrollView addSubview:button];
 
         NSString *buttonTitle = license[@"name"];
@@ -178,25 +181,24 @@
         lastAnchor = button.trailingAnchor;
     }
 
+    self.licenseButtons = buttons;
     [lastAnchor constraintEqualToAnchor:self.scrollView.trailingAnchor constant:-25].active = YES;
 }
 
 - (void)licenseButtonTapped:(UIButton *)sender
 {
-    NSInteger index = [self.scrollView.subviews indexOfObject:sender];
-    self.selectedLicense = (int)index;
+    self.selectedLicense = [self.licenseButtons indexOfObjectIdenticalTo:sender];
     [self.impactGenerator impactOccurred];
 }
 
 
-- (void)setSelectedLicense:(int)selectedLicense
+- (void)setSelectedLicense:(NSUInteger)selectedLicense
 {
     _selectedLicense = selectedLicense;
     self.license.text = [NSString stringWithContentsOfFile:[[NSBundle mainBundle] pathForResource:[DOLicenseViewController licenses][_selectedLicense][@"file"] ofType:@"md"] encoding:NSUTF8StringEncoding error:nil];
-    [self.scrollView.subviews enumerateObjectsUsingBlock:^(UIView *view, NSUInteger idx, BOOL *stop) {
-        [view setAlpha:0.2];
+    [self.licenseButtons enumerateObjectsUsingBlock:^(UIButton *button, NSUInteger idx, BOOL *stop) {
+        button.alpha = idx == selectedLicense ? 1.0 : 0.2;
     }];
-    [[self.scrollView.subviews objectAtIndex:_selectedLicense] setAlpha:1.0];
 }
 
 - (void)dismiss
