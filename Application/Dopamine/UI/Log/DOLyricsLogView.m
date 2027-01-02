@@ -97,7 +97,8 @@
     }
 
     [self showLog:@"Done"];
-    [self.stackView.arrangedSubviews makeObjectsPerformSelector:@selector(setSuccess)];
+    DOLyricsLogItemView *lastItemView = self.stackView.arrangedSubviews.lastObject;
+    [lastItemView setSuccess];
 }
 
 @end
